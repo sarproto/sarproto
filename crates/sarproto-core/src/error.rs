@@ -15,6 +15,10 @@ pub enum ProtocolError {
     UnknownMessage(u8),
     /// Control message payload is malformed.
     MalformedControl(&'static str),
+    /// A cryptographic signature or enrollment check failed.
+    AuthFailed,
+    /// Enrollment or session is expired.
+    Expired,
 }
 
 impl fmt::Display for ProtocolError {
@@ -26,6 +30,8 @@ impl fmt::Display for ProtocolError {
             Self::TrailingBytes(n) => write!(f, "{n} trailing bytes"),
             Self::UnknownMessage(t) => write!(f, "unknown control message {t:#x}"),
             Self::MalformedControl(reason) => write!(f, "malformed control message: {reason}"),
+            Self::AuthFailed => write!(f, "authentication failed"),
+            Self::Expired => write!(f, "expired"),
         }
     }
 }

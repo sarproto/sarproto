@@ -3,10 +3,12 @@
 //! This crate contains no cryptography; it implements the deterministic framing and control
 //! messages described in `docs/SPEC.md`. The QUIC/TLS layer is added in later milestones.
 
+pub mod auth;
 pub mod control;
 pub mod datagram;
 pub mod error;
 
+pub use auth::{generate_signing_key, sign_auth, verify_auth, verifying_key_bytes, verifying_key_from_bytes, EnrollmentGrant};
 pub use control::{AuthOk, AuthReject, AuthRequest, ControlMessage, RejectReason};
 pub use datagram::{AddressFamily, DatagramFlags, DatagramHeader, MAX_DATAGRAM_SIZE};
 pub use error::ProtocolError;
