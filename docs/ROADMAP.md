@@ -1,0 +1,12 @@
+# SARPROTO roadmap
+
+| Milestone | Deliverable | Status |
+| --- | --- | --- |
+| M0 | Spec v0.1 draft, architecture, migration plan | done (this repo) |
+| M1 | `sarproto-core` Rust crate: datagram framing, control messages, unit tests + fuzz targets | next |
+| M2 | Handshake/auth over QUIC with pinned Ed25519 + device enrollment; interop fixture | pending |
+| M3 | `sarproto-server` daemon: TUN, routing, metrics, systemd unit | pending |
+| M4 | `sarproto-client` CLI + local control protocol; Windows/macOS heads | pending |
+| M5 | Android/iOS engines + VpnService/NEPacketTunnelProvider integration | pending |
+| M6 | Panel integration + `sar://` links + migration importer | pending |
+| M7 | External security review + 1.0 protocol freeze | pending |
