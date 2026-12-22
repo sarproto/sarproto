@@ -84,15 +84,15 @@ The concrete message schema lives in `proto/control.capnp` (to be added in M1).
 - On authentication failure or unsupported ALPN, the server can act as a **decoy HTTP/3
   endpoint** (static site) to resist active probing.
 - No proprietary magic bytes before QUIC; TLS record sizes and timing are left to the QUIC stack.
-- `sar://` invitation links replace `tt://`; the legacy `tt://` parser remains as a migration
-  importer that translates endpoint data to SARPROTO settings.
+- `sar://` invitation links; legacy invitation links are imported only as a one-time migration
+  compatibility path and are never generated.
 
 ## 8. Routing semantics
 
 - Routing rules (domain/IP/port/process/geo) are evaluated on the client as today; SARPROTO only
   transports allowed flows. The server has its own egress ACL/policy.
 - Split tunnel modes: `proxy` (local SOCKS5/HTTP proxy) and `tun` (all system traffic), matching
-  the current ttui modes.
+  the existing proxy/tun modes.
 - DNS leak protection: when TUN mode is active, all DNS goes through the tunnel unless the client
   explicitly overrides it in routing.
 

@@ -1,0 +1,15 @@
+//! SARPROTO v0.1 core wire primitives.
+//!
+//! This crate contains no cryptography; it implements the deterministic framing and control
+//! messages described in `docs/SPEC.md`. The QUIC/TLS layer is added in later milestones.
+
+pub mod control;
+pub mod datagram;
+pub mod error;
+
+pub use control::{AuthOk, AuthReject, AuthRequest, ControlMessage, RejectReason};
+pub use datagram::{AddressFamily, DatagramFlags, DatagramHeader, MAX_DATAGRAM_SIZE};
+pub use error::ProtocolError;
+
+pub const PROTOCOL_VERSION: u8 = 1;
+pub const ALPN: &[u8] = b"sarproto/1";

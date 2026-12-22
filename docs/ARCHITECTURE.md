@@ -4,7 +4,7 @@
 
 ```
 ┌──────────────────────┐      ┌────────────────────────────┐
-│  ttui UI heads      │      │  ttui-panel (Go)           │
+│  UI heads           │      │  Control panel (Go)        │
 │  Windows/macOS/     │      │  panel + endpoint mgmt     │
 │  Android/iOS        │      └─────────────┬──────────────┘
 │  via Presentation  │                    │ enroll/issue tokens
@@ -22,13 +22,13 @@
 - `sarproto` — protocol spec, test vectors, reference Rust crate `sarproto-core` and interop fixtures.
 - `sarproto-server` — server daemon, CLI, systemd unit, container image.
 - `sarproto-client` — client engine library + CLI; TUN adapters and local control socket.
-- `ttui-client-*` — UI heads keep `TrustTunnel.Presentation`; `IVpnBackend` becomes a thin IPC
+- UI client repositories — UI heads keep the portable presentation layer; `IVpnBackend` becomes a thin IPC
   wrapper around `sarproto-client` (Windows/macOS; Android/iOS via native VPN service + embedded
   engine library).
-- `ttui-panel` — replaces endpoint installation/config with `sarproto-server` enrollments,
+- Control panel — replaces endpoint installation/config with `sarproto-server` enrollments,
   certificate/identity management, subscriptions and health metrics.
-- `ttui-client-shared` — rename protocol-specific models to `SarSettings`/`SarEndpoint` behind
-  compatibility aliases so stored `tt://` profiles import once and never break.
+- Shared client library — rename protocol-specific models to `SarSettings`/`SarEndpoint` behind
+  compatibility aliases so stored legacy profiles import once and never break.
 
 ## Why Rust for the engine
 

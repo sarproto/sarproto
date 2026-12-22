@@ -1,6 +1,6 @@
 # SARPROTO
 
-**SARPROTO** is a modern, self-contained tunnel protocol for TrustTunnel UI: one protocol for
+**SARPROTO** is a modern, self-contained tunnel protocol for desktop and mobile clients: one protocol for
 desktop and mobile clients, designed around QUIC, established cryptography and practical
 censorship resistance.
 
@@ -13,13 +13,13 @@ censorship resistance.
 - native multiplexing: IP datagrams, DNS, control, subscriptions and logs over one connection
 - low latency and low battery cost on mobile
 - practical obfuscation (UDP/443, HTTP/3-like handshake, active-probe resistance)
-- simple server: single binary, integrates with the ttui-panel
+- simple server: single binary, integrates with the control panel
 
 ## Documents
 
 - [docs/SPEC.md](docs/SPEC.md) — wire protocol, handshake, authentication, frames
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — components, repositories, platform engines
-- [docs/MIGRATION.md](docs/MIGRATION.md) — moving the ecosystem off TrustTunnel
+- [docs/MIGRATION.md](docs/MIGRATION.md) — moving the ecosystem to SARPROTO
 - [docs/ROADMAP.md](docs/ROADMAP.md) — milestones and deliverables
 - [docs/COMPARISON.md](docs/COMPARISON.md) — what we borrow from existing protocols
 

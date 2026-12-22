@@ -1,0 +1,8 @@
+[package]
+name = "sarproto-core"
+description = "SARPROTO v0.1 wire primitives: datagram framing and control messages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
