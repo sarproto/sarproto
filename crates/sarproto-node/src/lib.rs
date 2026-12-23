@@ -26,12 +26,36 @@ pub struct TestPki {
 }
 
 impl TestPki {
-    pub fn generate() -> Result<Self, Box<dyn std::error::Error>> {
-        let generated = rcgen::generate_simple_self_signed(vec!["localhost".into()])?;
-        let cert = CertificateDer::from(generated.cert);
-        let key = PrivatePkcs8KeyDer::from(generated.key_pair.serialize_der());
+    /// Build a deterministic self-signed certificate for a server identity key.
+    ///
+    /// The certificate's Ed25519 public key is the server's SARPROTO identity key, so a
+    /// client that pins the certificate also pins the identity that signs enrollment grants.
+    pub fn from_signing_key(server_key: &SigningKey) -> Result<Self, Box<dyn std::error::Error>> {
+        const ED25519_PKCS8_PREFIX: [u8; 16] = [
+            0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22,
+            0x04, 0x20,
+        ];
+        let mut pkcs8 = Vec::with_capacity(ED25519_PKCS8_PREFIX.len() + 32);
+        pkcs8.extend_from_slice(&ED25519_PKCS8_PREFIX);
+        pkcs8.extend_from_slice(&server_key.to_bytes());
+        let key = PrivatePkcs8KeyDer::from(pkcs8);
+        let key_pair = rcgen::KeyPair::from_pkcs8_der_and_sign_algo(&key, &rcgen::PKCS_ED25519)?;
+        let params = rcgen::CertificateParams::new(vec!["sarproto".to_string()])?;
+        let cert = params.self_signed(&key_pair)?;
+        let cert = CertificateDer::from(cert.der().to_vec());
         Ok(Self { cert, key })
     }
+
+    pub fn cert(&self) -> &CertificateDer<'static> {
+        &self.cert
+    }
+}
+
+/// Return the deterministic TLS certificate for a server identity key.
+pub fn server_certificate(
+    server_key: &SigningKey,
+) -> Result<CertificateDer<'static>, Box<dyn std::error::Error>> {
+    Ok(TestPki::from_signing_key(server_key)?.cert)
 }
 
 fn now_ms() -> u64 {
@@ -45,7 +69,7 @@ pub async fn spawn_server(
     enrolled_device: [u8; 32],
     now: u64,
 ) -> Result<(Endpoint, tokio::task::JoinHandle<()>), Box<dyn std::error::Error>> {
-    let pki = TestPki::generate()?;
+    let pki = TestPki::from_signing_key(&server_key)?;
     let mut server_crypto = rustls::ServerConfig::builder()
         .with_no_client_auth()
         .with_single_cert(vec![pki.cert.clone()], rustls::pki_types::PrivateKeyDer::Pkcs8(pki.key.clone_key()))?;
@@ -102,32 +126,45 @@ pub async fn spawn_server(
 }
 
 #[derive(Debug)]
-struct SkipServerVerification;
+struct PinnedServerVerification {
+    pinned_cert: CertificateDer<'static>,
+    supported: rustls::crypto::WebPkiSupportedAlgorithms,
+}
 
-impl ServerCertVerifier for SkipServerVerification {
-    fn verify_server_cert(&self, _end_entity: &CertificateDer<'_>, _intermediates: &[CertificateDer<'_>], _server_name: &ServerName<'_>, _ocsp_response: &[u8], _now: UnixTime) -> Result<ServerCertVerified, RustlsError> {
-        Ok(ServerCertVerified::assertion())
+impl ServerCertVerifier for PinnedServerVerification {
+    fn verify_server_cert(&self, end_entity: &CertificateDer<'_>, _intermediates: &[CertificateDer<'_>], _server_name: &ServerName<'_>, _ocsp_response: &[u8], _now: UnixTime) -> Result<ServerCertVerified, RustlsError> {
+        if end_entity.as_ref() == self.pinned_cert.as_ref() {
+            Ok(ServerCertVerified::assertion())
+        } else {
+            Err(RustlsError::InvalidCertificate(rustls::CertificateError::UnknownIssuer))
+        }
     }
-    fn verify_tls12_signature(&self, _message: &[u8], _cert: &CertificateDer<'_>, _dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, RustlsError> {
-        Ok(HandshakeSignatureValid::assertion())
+    fn verify_tls12_signature(&self, message: &[u8], cert: &CertificateDer<'_>, dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, RustlsError> {
+        rustls::crypto::verify_tls12_signature(message, cert, dss, &self.supported)
     }
-    fn verify_tls13_signature(&self, _message: &[u8], _cert: &CertificateDer<'_>, _dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, RustlsError> {
-        Ok(HandshakeSignatureValid::assertion())
+    fn verify_tls13_signature(&self, message: &[u8], cert: &CertificateDer<'_>, dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, RustlsError> {
+        rustls::crypto::verify_tls13_signature(message, cert, dss, &self.supported)
     }
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        vec![SignatureScheme::ED25519, SignatureScheme::RSA_PSS_SHA256, SignatureScheme::ECDSA_NISTP256_SHA256]
+        self.supported.supported_schemes()
     }
 }
 
-/// Connect, authenticate with the device key, and send one keepalive/datagram expecting an echo.
+/// Connect to a server whose TLS certificate equals `pinned_server_cert`, authenticate with the
+/// device key, and send one keepalive/datagram expecting an echo.
 pub async fn run_client(
     server_addr: SocketAddr,
     device_key: &SigningKey,
+    pinned_server_cert: &CertificateDer<'static>,
     datagram: &[u8],
 ) -> Result<AuthOutcome, Box<dyn std::error::Error>> {
+    let pinned = PinnedServerVerification {
+        pinned_cert: pinned_server_cert.clone(),
+        supported: rustls::crypto::ring::default_provider().signature_verification_algorithms,
+    };
     let mut client_crypto = rustls::ClientConfig::builder()
         .dangerous()
-        .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
+        .with_custom_certificate_verifier(Arc::new(pinned))
         .with_no_client_auth();
     client_crypto.alpn_protocols = vec![ALPN.to_vec()];
     let quic_client = QuicClientConfig::try_from(client_crypto)?;
@@ -184,13 +221,14 @@ mod tests {
         let server_key = key(1);
         let device_key = key(7);
         let device_pub = verifying_key_bytes(&device_key);
+        let pinned = server_certificate(&server_key).unwrap();
         let (endpoint, _h) = spawn_server("127.0.0.1:0".parse().unwrap(), server_key, device_pub, now_ms()).await.unwrap();
         let addr = endpoint.local_addr().unwrap();
         let mut header = DatagramHeader::default();
         header.family = AddressFamily::Keepalive;
         let mut raw = Vec::new();
         Datagram::encode(&header, &[], &mut raw).unwrap();
-        let result = run_client(addr, &device_key, &raw).await.unwrap();
+        let result = run_client(addr, &device_key, &pinned, &raw).await.unwrap();
         assert!(matches!(result, AuthOutcome::Accepted { reply } if reply.session_id == 1));
         endpoint.close(0u32.into(), b"done");
     }
@@ -200,10 +238,33 @@ mod tests {
         rustls::crypto::ring::default_provider().install_default().ok();
         let server_key = key(1);
         let stranger = key(9);
+        let pinned = server_certificate(&server_key).unwrap();
         let (endpoint, _h) = spawn_server("127.0.0.1:0".parse().unwrap(), server_key, verifying_key_bytes(&key(7)), now_ms()).await.unwrap();
         let addr = endpoint.local_addr().unwrap();
-        let result = run_client(addr, &stranger, &[]).await.unwrap();
+        let result = run_client(addr, &stranger, &pinned, &[]).await.unwrap();
         assert!(matches!(result, AuthOutcome::Rejected { .. }));
+        endpoint.close(0u32.into(), b"done");
+    }
+
+    #[tokio::test]
+    async fn server_certificate_is_deterministic_and_bound_to_identity() {
+        let server_key = key(1);
+        let first = server_certificate(&server_key).unwrap();
+        let second = server_certificate(&server_key).unwrap();
+        assert_eq!(first.as_ref(), second.as_ref());
+        assert_ne!(first.as_ref(), server_certificate(&key(2)).unwrap().as_ref());
+    }
+
+    #[tokio::test]
+    async fn client_rejects_mismatched_pinned_certificate() {
+        rustls::crypto::ring::default_provider().install_default().ok();
+        let server_key = key(1);
+        let device_key = key(7);
+        let wrong_pin = server_certificate(&key(2)).unwrap();
+        let (endpoint, _h) = spawn_server("127.0.0.1:0".parse().unwrap(), server_key, verifying_key_bytes(&device_key), now_ms()).await.unwrap();
+        let addr = endpoint.local_addr().unwrap();
+        let result = run_client(addr, &device_key, &wrong_pin, &[]).await;
+        assert!(result.is_err(), "handshake must fail against an unpinned certificate");
         endpoint.close(0u32.into(), b"done");
     }
 
