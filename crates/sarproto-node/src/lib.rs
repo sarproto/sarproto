@@ -21,6 +21,7 @@ use tokio::sync::Mutex;
 use sarproto_core::{PROTOCOL_VERSION, ALPN};
 
 pub mod proxy;
+pub use proxy::spawn_proxy_server;
 
 pub(crate) struct TestPki {
     cert: CertificateDer<'static>,
@@ -60,7 +61,7 @@ pub fn server_certificate(
     Ok(TestPki::from_signing_key(server_key)?.cert)
 }
 
-pub(crate) fn now_ms() -> u64 {
+pub fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 

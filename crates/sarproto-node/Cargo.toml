@@ -10,5 +10,6 @@ sarproto-core = { path = "../sarproto-core" }
 ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
 quinn = "0.11"
 rustls = "0.23"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "io-util"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "io-util", "signal"] }
+hex = "0.4"
 rcgen = "0.13"

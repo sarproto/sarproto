@@ -26,3 +26,25 @@ censorship resistance.
 ## License
 
 MIT
+
+## Quick start (Linux x86_64 MVP)
+
+```bash
+# 1. generate a device key pair
+./sarproto-client --generate-device
+# copy device-key / device-pub outputs
+
+# 2. start server (writes pinned TLS cert)
+./sarproto-server --listen 0.0.0.0:4433 --cert-out server-cert.der --device-pub <DEVICE_PUB_HEX>
+
+# 3. start local SOCKS5 proxy on the client
+./sarproto-client --server <SERVER_IP>:4433 --pin-file server-cert.der \
+  --listen 127.0.0.1:1080 --device-key <DEVICE_KEY_HEX>
+
+# 4. use it
+curl --socks5-hostname 127.0.0.1:1080 https://example.com
+```
+
+MVP limitations: proxy mode only (left local SOCKS5 → QUIC → server → TCP), no TUN yet; server
+currently auto-enrolls the device passed on the command line; certificates are pinned via the
+written `server-cert.der`; no TLS 1.3 obfuscation profile yet.
