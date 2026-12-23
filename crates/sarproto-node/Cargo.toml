@@ -1,0 +1,14 @@
+[package]
+name = "sarproto-node"
+description = "SARPROTO reference node: QUIC transport, auth handshake and datagram echo (M2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sarproto-core = { path = "../sarproto-core" }
+ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
+quinn = "0.11"
+rustls = "0.23"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "io-util"] }
+rcgen = "0.13"
