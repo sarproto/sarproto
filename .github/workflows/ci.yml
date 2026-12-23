@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo test
+        run: cargo test --workspace
+
+  release:
+    name: Release (${{ matrix.os }})
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            slug: linux-x86_64
+          - os: windows-latest
+            slug: windows-x86_64
+          - os: macos-latest
+            slug: macos-universal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - name: Build
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.os }}" = "macos-latest" ]; then
+            cargo build --release -p sarproto-node --bin sarproto-server --bin sarproto-client --target x86_64-apple-darwin
+            cargo build --release -p sarproto-node --bin sarproto-server --bin sarproto-client --target aarch64-apple-darwin
+            mkdir -p dist/x64 dist/arm64
+            cp target/x86_64-apple-darwin/release/sarproto-* dist/x64/
+            cp target/aarch64-apple-darwin/release/sarproto-* dist/arm64/
+            tar -czf "sarproto-${{ matrix.slug }}-${GITHUB_REF_NAME}.tar.gz" -C dist .
+          else
+            cargo build --release -p sarproto-node --bin sarproto-server --bin sarproto-client
+            ext=""
+            if [ "${{ matrix.os }}" = "windows-latest" ]; then ext=".exe"; fi
+            mkdir -p dist
+            cp "target/release/sarproto-server${ext}" "target/release/sarproto-client${ext}" README.md dist/
+            tar -czf "sarproto-${{ matrix.slug }}-${GITHUB_REF_NAME}.tar.gz" -C dist .
+          fi
+          sha256sum "sarproto-${{ matrix.slug }}-${GITHUB_REF_NAME}.tar.gz" > "sarproto-${{ matrix.slug }}-${GITHUB_REF_NAME}.tar.gz.sha256"
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            sarproto-${{ matrix.slug }}-${{ github.ref_name }}.tar.gz
+            sarproto-${{ matrix.slug }}-${{ github.ref_name }}.tar.gz.sha256
