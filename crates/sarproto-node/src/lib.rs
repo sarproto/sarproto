@@ -20,7 +20,9 @@ use sarproto_core::session::{AuthOutcome, AuthServer};
 use tokio::sync::Mutex;
 use sarproto_core::{PROTOCOL_VERSION, ALPN};
 
-pub struct TestPki {
+pub mod proxy;
+
+pub(crate) struct TestPki {
     cert: CertificateDer<'static>,
     key: PrivatePkcs8KeyDer<'static>,
 }
@@ -30,7 +32,7 @@ impl TestPki {
     ///
     /// The certificate's Ed25519 public key is the server's SARPROTO identity key, so a
     /// client that pins the certificate also pins the identity that signs enrollment grants.
-    pub fn from_signing_key(server_key: &SigningKey) -> Result<Self, Box<dyn std::error::Error>> {
+    pub(crate) fn from_signing_key(server_key: &SigningKey) -> Result<Self, Box<dyn std::error::Error>> {
         const ED25519_PKCS8_PREFIX: [u8; 16] = [
             0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22,
             0x04, 0x20,
@@ -46,7 +48,7 @@ impl TestPki {
         Ok(Self { cert, key })
     }
 
-    pub fn cert(&self) -> &CertificateDer<'static> {
+    pub(crate) fn cert(&self) -> &CertificateDer<'static> {
         &self.cert
     }
 }
@@ -58,7 +60,7 @@ pub fn server_certificate(
     Ok(TestPki::from_signing_key(server_key)?.cert)
 }
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
@@ -126,9 +128,9 @@ pub async fn spawn_server(
 }
 
 #[derive(Debug)]
-struct PinnedServerVerification {
-    pinned_cert: CertificateDer<'static>,
-    supported: rustls::crypto::WebPkiSupportedAlgorithms,
+pub(crate) struct PinnedServerVerification {
+    pub(crate) pinned_cert: CertificateDer<'static>,
+    pub(crate) supported: rustls::crypto::WebPkiSupportedAlgorithms,
 }
 
 impl ServerCertVerifier for PinnedServerVerification {
