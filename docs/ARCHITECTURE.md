@@ -1,46 +1,38 @@
-# SARPROTO architecture
+# SARPROTO Architecture
 
-## Components
+## Current Workspace (`sarproto`)
 
+All protocol crates and MVP binaries live inside a single Rust Cargo workspace:
+
+```text
+┌──────────────────────────────────────────────────────────┐
+│                 sarproto (Cargo workspace)               │
+├───────────────────────────┬──────────────────────────────┤
+│      sarproto-core        │        sarproto-node         │
+│  • Datagram 8B codec      │  • quinn + rustls (ring)     │
+│  • Control stream codec   │  • Deterministic Ed25519 TLS │
+│  • Ed25519 auth + binding │  • Replay-safe auth handler  │
+│  • One-use grants         │  • SOCKS5-over-QUIC proxy    │
+│  • AuthServer state       │  • Egress SSRF ACL           │
+└───────────────────────────┴──────────────┬───────────────┘
+                                           │
+                    ┌──────────────────────┴──────────────────────┐
+                    │                                             │
+            sarproto-server                               sarproto-client
+     (QUIC/TLS 1.3 exit proxy)                    (local SOCKS5 -> QUIC tunnel)
 ```
-┌──────────────────────┐      ┌────────────────────────────┐
-│  UI heads           │      │  Control panel (Go)        │
-│  Windows/macOS/     │      │  panel + endpoint mgmt     │
-│  Android/iOS        │      └─────────────┬──────────────┘
-│  via Presentation  │                    │ enroll/issue tokens
-└─────────┬──────────┘                    │
-          │ local IPC (control + events)  │
-┌─────────▼──────────┐          ┌─────────▼──────────┐
-│  sarproto-client   │  QUIC    │  sarproto-server   │
-│  (Rust library/bin)│◄────────►│  (Rust daemon)     │
-│  TUN/proxy engine  │ UDP/443  │  TUN + routing     │
-└────────────────────┘          └────────────────────┘
-```
 
-## Repositories (proposed)
+## Companion Ecosystem Integration
 
-- `sarproto` — protocol spec, test vectors, reference Rust crate `sarproto-core` and interop fixtures.
-- `sarproto-server` — server daemon, CLI, systemd unit, container image.
-- `sarproto-client` — client engine library + CLI; TUN adapters and local control socket.
-- UI client repositories — UI heads keep the portable presentation layer; `IVpnBackend` becomes a thin IPC
-  wrapper around `sarproto-client` (Windows/macOS; Android/iOS via native VPN service + embedded
-  engine library).
-- Control panel — replaces endpoint installation/config with `sarproto-server` enrollments,
-  certificate/identity management, subscriptions and health metrics.
-- Shared client library — rename protocol-specific models to `SarSettings`/`SarEndpoint` behind
-  compatibility aliases so stored legacy profiles import once and never break.
+SARPROTO is designed to become the native transport engine for the wider [SarProto ecosystem](https://sarproto.github.io/):
 
-## Why Rust for the engine
+- **[sp-panel](https://github.com/sarproto/sp-panel)** — Self-hosted control panel that will manage device enrollments, keys, quotas, and `sar://` exports.
+- **[sp-client-shared](https://github.com/sarproto/sp-client-shared)** — Portable .NET 10 core where the `IVpnBackend` contract isolates transport engines from routing, subscriptions, and ViewModels.
+- **Desktop & mobile heads** — Windows (`WPF`), macOS (`Avalonia`), Android (`VpnService`), and iOS (`NetworkExtension`) will adopt `sarproto-client` via local IPC or embedded C ABI once TUN/UDP milestones (M5) ship.
 
-- memory safety for network-facing parsers;
-- first-class QUIC implementation (`quinn`), mature TLS 1.3 via `rustls`;
-- small static binaries with broad cross-compilation (Linux/Windows/macOS/Android/iOS C ABI);
-- easy fuzzing with `cargo-fuzz`.
+## Why Rust for the Protocol Engine?
 
-UI remains .NET; the engine exposes a local control protocol and optional C ABI for mobile VPN
-extensions.
-
-## Migration strategy (top level)
-
-See [MIGRATION.md](MIGRATION.md). The UI keeps its `IVpnBackend` contract, so heads do not need a
-rewrite: only the concrete backend and the server behind the panel change.
+- Memory safety for network-facing wire parsers and state machines
+- Mature QUIC v1 (`quinn`) and TLS 1.3 (`rustls` + `ring`) with zero custom cryptography
+- Static cross-compilation for Linux, Windows, macOS (universal), Android, and iOS
+- Seamless fuzzing via `cargo-fuzz`

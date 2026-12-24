@@ -1,12 +1,12 @@
-# SARPROTO roadmap
+# SARPROTO Roadmap
 
 | Milestone | Deliverable | Status |
 | --- | --- | --- |
-| M0 | Spec v0.1 draft, architecture, migration plan | done (this repo) |
-| M1 | `sarproto-core` Rust crate: datagram framing, control messages, unit tests + fuzz targets | core crate + unit tests done; fuzz targets next |
-| M2 | Handshake/auth over QUIC with pinned Ed25519 + device enrollment; interop fixture | QUIC/TLS loopback handshake + auth + datagram echo + deterministic Ed25519-pinned server certificate done (`sarproto-node`, 4 integration tests); streaming + interop fixture next |
-| M3 | `sarproto-server` daemon: TUN, routing, metrics, systemd unit | bootstrap: authenticated QUIC + SOCKS5-over-QUIC TCP forwarding (`sarproto-node::proxy`, e2e test); TUN/systemd next |
-| M4 | `sarproto-client` CLI + local control protocol; Windows/macOS heads | pending |
-| M5 | Android/iOS engines + VpnService/NEPacketTunnelProvider integration | pending |
-| M6 | Panel integration + `sar://` links + migration importer | pending |
-| M7 | External security review + 1.0 protocol freeze | pending |
+| M0 | Protocol specification, architecture & comparison | Done |
+| M1 | `sarproto-core` crate: datagram framing, control messages, Ed25519 auth, replay & grant protection | Done (`cargo-fuzz` planned) |
+| M2 | QUIC v1 / TLS 1.3 transport, channel-bound auth, pinned Ed25519 cert, keepalive, datagram echo | Done |
+| M3 | Authenticated SOCKS5-over-QUIC TCP proxy (IPv4/IPv6/domain), SSRF ACL, half-close, auto-reconnect | Done (TUN/systemd planned) |
+| M4 | `sarproto-server` & `sarproto-client` CLIs with persistent key files, env vars & cross-platform releases | Done (local IPC & desktop heads planned) |
+| M5 | Full TUN packet forwarding, UDP relay, DNS-over-stream, mobile engines (`VpnService` / `NEPacketTunnelProvider`) | Planned |
+| M6 | Control panel enrollment API, `sar://` invitation links, legacy migration importer | Planned |
+| M7 | Active-probe decoy HTTP/3 responder, fuzzing, external security audit & v1.0 freeze | Planned |

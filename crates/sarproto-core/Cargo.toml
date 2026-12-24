@@ -1,9 +1,11 @@
 [package]
 name = "sarproto-core"
-description = "SARPROTO v0.1 wire primitives: datagram framing and control messages"
+description = "SARPROTO core wire primitives: datagram framing, control messages, Ed25519 authentication, and replay-protected sessions"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast", "rand_core"] }

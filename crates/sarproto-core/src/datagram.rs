@@ -117,7 +117,11 @@ impl<'a> Datagram<'a> {
     }
 
     /// Encode into `out`, returning the number of bytes written.
-    pub fn encode(header: &DatagramHeader, payload: &[u8], out: &mut Vec<u8>) -> Result<usize, ProtocolError> {
+    pub fn encode(
+        header: &DatagramHeader,
+        payload: &[u8],
+        out: &mut Vec<u8>,
+    ) -> Result<usize, ProtocolError> {
         if header.version != PROTOCOL_VERSION {
             return Err(ProtocolError::UnsupportedVersion(header.version));
         }
@@ -127,7 +131,8 @@ impl<'a> Datagram<'a> {
         if header.family == AddressFamily::Keepalive && !payload.is_empty() {
             return Err(ProtocolError::InvalidField("keepalive payload"));
         }
-        if matches!(header.family, AddressFamily::Ipv4 | AddressFamily::Ipv6) && payload.is_empty() {
+        if matches!(header.family, AddressFamily::Ipv4 | AddressFamily::Ipv6) && payload.is_empty()
+        {
             return Err(ProtocolError::InvalidField("empty ip payload"));
         }
         let start = out.len();
@@ -193,35 +198,67 @@ mod tests {
 
     #[test]
     fn rejects_bad_inputs() {
-        assert_eq!(Datagram::decode(&[1, 2, 3]).unwrap_err(), ProtocolError::Truncated);
+        assert_eq!(
+            Datagram::decode(&[1, 2, 3]).unwrap_err(),
+            ProtocolError::Truncated
+        );
 
         let mut bad_version = encode_packet(AddressFamily::Ipv4, &[0u8; 20], 0);
         bad_version[0] = 2;
-        assert_eq!(Datagram::decode(&bad_version).unwrap_err(), ProtocolError::UnsupportedVersion(2));
+        assert_eq!(
+            Datagram::decode(&bad_version).unwrap_err(),
+            ProtocolError::UnsupportedVersion(2)
+        );
 
         let mut truncated = encode_packet(AddressFamily::Ipv4, &[0u8; 20], 0);
         truncated.truncate(10);
-        assert_eq!(Datagram::decode(&truncated).unwrap_err(), ProtocolError::Truncated);
+        assert_eq!(
+            Datagram::decode(&truncated).unwrap_err(),
+            ProtocolError::Truncated
+        );
 
         let mut trailing = encode_packet(AddressFamily::Ipv4, &[0u8; 20], 0);
         trailing.push(0);
-        assert_eq!(Datagram::decode(&trailing).unwrap_err(), ProtocolError::TrailingBytes(1));
+        assert_eq!(
+            Datagram::decode(&trailing).unwrap_err(),
+            ProtocolError::TrailingBytes(1)
+        );
 
         let mut bad_family = encode_packet(AddressFamily::Ipv4, &[0u8; 20], 0);
         bad_family[6] = 9;
-        assert_eq!(Datagram::decode(&bad_family).unwrap_err(), ProtocolError::InvalidField("address family"));
+        assert_eq!(
+            Datagram::decode(&bad_family).unwrap_err(),
+            ProtocolError::InvalidField("address family")
+        );
 
         assert_eq!(
-            Datagram::encode(&DatagramHeader { family: AddressFamily::Keepalive, ..Default::default() }, &[1], &mut Vec::new()),
+            Datagram::encode(
+                &DatagramHeader {
+                    family: AddressFamily::Keepalive,
+                    ..Default::default()
+                },
+                &[1],
+                &mut Vec::new()
+            ),
             Err(ProtocolError::InvalidField("keepalive payload"))
         );
         assert_eq!(
-            Datagram::encode(&DatagramHeader { family: AddressFamily::Ipv4, ..Default::default() }, &[], &mut Vec::new()),
+            Datagram::encode(
+                &DatagramHeader {
+                    family: AddressFamily::Ipv4,
+                    ..Default::default()
+                },
+                &[],
+                &mut Vec::new()
+            ),
             Err(ProtocolError::InvalidField("empty ip payload"))
         );
         assert_eq!(
             Datagram::encode(
-                &DatagramHeader { family: AddressFamily::Ipv4, ..Default::default() },
+                &DatagramHeader {
+                    family: AddressFamily::Ipv4,
+                    ..Default::default()
+                },
                 &vec![0u8; MAX_DATAGRAM_SIZE + 1],
                 &mut Vec::new()
             ),

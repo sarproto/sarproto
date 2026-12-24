@@ -3,6 +3,8 @@ resolver = "2"
 members = ["crates/sarproto-core", "crates/sarproto-node"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
+repository = "https://github.com/sarproto/sarproto"
+homepage = "https://sarproto.github.io/protocol/"

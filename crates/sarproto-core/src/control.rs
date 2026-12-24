@@ -92,7 +92,8 @@ impl ControlMessage {
             }),
             Self::AuthReject(reject) => {
                 let detail = reject.detail.as_bytes();
-                if detail.len() > u16::MAX as usize {
+                let max_detail = (MAX_CONTROL_FRAME - 3).min(u16::MAX as usize);
+                if detail.len() > max_detail {
                     return Err(ProtocolError::MalformedControl("detail too long"));
                 }
                 write_frame(out, Self::KIND_AUTH_REJECT, |w| {
@@ -258,8 +259,14 @@ mod tests {
 
     #[test]
     fn ping_pong_roundtrip() {
-        assert_eq!(roundtrip(&ControlMessage::Ping { nonce: 42 }), ControlMessage::Ping { nonce: 42 });
-        assert_eq!(roundtrip(&ControlMessage::Pong { nonce: 42 }), ControlMessage::Pong { nonce: 42 });
+        assert_eq!(
+            roundtrip(&ControlMessage::Ping { nonce: 42 }),
+            ControlMessage::Ping { nonce: 42 }
+        );
+        assert_eq!(
+            roundtrip(&ControlMessage::Pong { nonce: 42 }),
+            ControlMessage::Pong { nonce: 42 }
+        );
     }
 
     #[test]
@@ -296,29 +303,44 @@ mod tests {
 
     #[test]
     fn rejects_malformed_frames() {
-        assert_eq!(ControlMessage::decode(&[1, 0, 0]), Err(ProtocolError::Truncated));
+        assert_eq!(
+            ControlMessage::decode(&[1, 0, 0]),
+            Err(ProtocolError::Truncated)
+        );
 
         let mut unknown = vec![0x7F, 0, 0, 0, 0];
-        assert_eq!(ControlMessage::decode(&unknown), Err(ProtocolError::UnknownMessage(0x7F)));
+        assert_eq!(
+            ControlMessage::decode(&unknown),
+            Err(ProtocolError::UnknownMessage(0x7F))
+        );
 
         unknown.clear();
         unknown.extend_from_slice(&[ControlMessage::KIND_AUTH_REQUEST, 0, 0, 0, 8, 1]);
         unknown.push(0);
-        assert_eq!(ControlMessage::decode(&unknown), Err(ProtocolError::Truncated));
+        assert_eq!(
+            ControlMessage::decode(&unknown),
+            Err(ProtocolError::Truncated)
+        );
 
         let mut ping = vec![ControlMessage::KIND_PING, 0, 0, 0, 8];
         ping.extend_from_slice(&1u64.to_be_bytes());
         ping.push(0);
-        assert_eq!(ControlMessage::decode(&ping), Err(ProtocolError::TrailingBytes(1)));
+        assert_eq!(
+            ControlMessage::decode(&ping),
+            Err(ProtocolError::TrailingBytes(1))
+        );
 
         let mut bad_reject = vec![ControlMessage::KIND_AUTH_REJECT, 0, 0, 0, 3, 0xEE, 0, 0];
         assert_eq!(
             ControlMessage::decode(&bad_reject),
             Err(ProtocolError::MalformedControl("reject reason"))
         );
-        bad_reject.truncate(0);
+        bad_reject.clear();
         let mut wrong_version = vec![ControlMessage::KIND_AUTH_REQUEST, 0, 0, 0, 124, 2];
         wrong_version.resize(5 + 124, 0);
-        assert_eq!(ControlMessage::decode(&wrong_version), Err(ProtocolError::UnsupportedVersion(2)));
+        assert_eq!(
+            ControlMessage::decode(&wrong_version),
+            Err(ProtocolError::UnsupportedVersion(2))
+        );
     }
 }

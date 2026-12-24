@@ -1,111 +1,90 @@
-# SARPROTO v0.1 — protocol specification (draft)
+# SARPROTO Protocol Specification (v0.2 MVP)
 
 ## 0. Scope
 
-SARPROTO is a tunnel protocol carrying IPv4/IPv6 packets and DNS between a client and an exit
-node. It is a **VPN protocol**, not an anonymity network and not a claim of perfect unblocking.
+SARPROTO is a tunnel protocol carrying IPv4/IPv6 traffic and control messages between a client and an exit node. It is a **VPN transport protocol**, not an anonymity network.
+
+> This specification distinguishes between what is **implemented today** in `v0.2.0` (`crates/sarproto-core` + `crates/sarproto-node`) and what is **planned** for future milestones (see [ROADMAP.md](ROADMAP.md)).
 
 ## 1. Transport
 
-- **Primary transport:** QUIC v1 (RFC 9000) with TLS 1.3 (RFC 8446) over UDP/443.
-- **Datagrams:** QUIC DATAGRAM extension (RFC 9221) carries IP packets.
-- **Streams:** QUIC bidirectional/unidirectional streams carry control, DNS queries, config and logs.
-- **Fallback:** optional TCP/TLS 1.3 listener with the same application protocol; clients try QUIC
-  first, then TCP fallback if UDP is blocked (configurable).
-- **Ports:** server listens on UDP/443 and TCP/443 by default; any port can be configured.
+- **Primary transport (implemented):** QUIC v1 (RFC 9000) with TLS 1.3 (RFC 8446) over UDP using `quinn` + `rustls` (`ring`).
 - **ALPN:** `sarproto/1`.
+- **Keepalive & Idle Timeout (implemented):** 10 s keepalive ping, 60 s idle timeout, automatic client reconnect on disconnect.
+- **Datagrams (framing implemented, echo server/client implemented):** QUIC DATAGRAM extension (RFC 9221).
+- **Streams (implemented):** QUIC bidirectional streams carry Stream 0 control auth and subsequent TCP proxy streams.
+- **Fallback (planned):** Optional TCP/TLS 1.3 listener when UDP is blocked.
 
-## 2. Identity and authentication
+## 2. Identity & Authentication
 
-- Server identity is an **Ed25519** key. A client trusts a server by pinning the Ed25519
-  fingerprint encoded in the `sar://` invitation link (TOFU only if explicitly allowed).
-- Client identity is a per-device **X25519** keypair. The public key is registered with the server
-  through a short-lived one-use enrollment token (issued by the panel) or a pre-shared device
-  enrollment bundle.
-- Authentication happens inside the TLS 1.3 session:
-  1. client sends `AuthRequest { device_pubkey, session_nonce, timestamp, signature }`, where
-     `signature = Ed25519(device_key, transcript_hash || session_nonce || timestamp)`;
-  2. server validates the device (account/profile mapping, routing policy, quotas), replies
-     `AuthOk { session_id, config_hash, limits }` or `AuthReject { reason }`;
-  3. both sides derive no custom keys — QUIC/TLS keys are used; app-layer `session_nonce` only
-     provides replay binding for the auth exchange.
-- Auth failure closes the connection with `SAR_AUTH_REJECT`. No data frames are accepted before
-  `AuthOk`.
+- **Server identity (implemented):** Ed25519 keypair wrapped in a deterministic self-signed X.509 certificate (`server-cert.der`) pinned on the client.
+- **Device identity (implemented):** Per-device Ed25519 keypair. Public keys are enrolled on the server via `--device-pub` or server-signed one-use `EnrollmentGrant`.
+- **TLS 1.3 channel binding (implemented):** Both peers derive a 32-byte value via RFC 8446 §7.5 `export_keying_material(label="EXPORTER-sarproto-auth-v1", context="")`.
+- **Signed auth transcript (`sarproto-auth-v2`, implemented):**
+  ```text
+  b"sarproto-auth-v2" || version:u8 || device_pubkey[32] || session_nonce[16]
+                      || timestamp_ms:u64(BE) || channel_binding[32]
+  ```
+- **Replay & clock-skew protection (implemented):**
+  - Client generates a cryptographically random 16-byte `session_nonce` per handshake.
+  - Server checks `|now_ms - timestamp_ms| <= max_skew_ms` (default 120 s).
+  - Server verifies the Ed25519 signature *before* inserting `(device_pubkey, session_nonce)` into its bounded replay cache (prevents cache poisoning by unauthenticated peers).
+  - Consumed `EnrollmentGrant` nonces are tracked until expiry so revoked devices cannot re-enroll by replaying an old grant.
+- **Auth rejection (implemented):** Server sends `AuthReject`, flushes briefly, and closes the QUIC connection with application error code `0x1001` (`SAR_AUTH_REJECT_CODE`). No datagrams or proxy streams are processed before `AuthOk`.
 
-## 3. Frames over QUIC datagrams
+## 3. Control Stream Framing (Implemented)
 
-Each datagram carries one IP packet with a compact 8-byte header:
+Frame layout on Stream 0:
 
+```text
+kind:u8 | length:u32(BE) | payload[length]     (max length = 65,536 bytes)
 ```
-version:u8 | flags:u8 | reserved:u16 | length:u16 | af:u8 | hop:u8 | payload[length]
+
+| Kind | Message | Payload |
+| --- | --- | --- |
+| `0x01` | `Ping` | `nonce:u64(BE)` |
+| `0x02` | `Pong` | `nonce:u64(BE)` |
+| `0x10` | `AuthRequest` | `version:u8 \| device_pubkey[32] \| session_nonce[16] \| timestamp_ms:u64(BE) \| signature[64]` |
+| `0x11` | `AuthOk` | `session_id:u64(BE) \| config_hash[32] \| max_packet_size:u16(BE) \| idle_timeout_secs:u16(BE)` |
+| `0x12` | `AuthReject` | `reason:u8 \| detail_len:u16(BE) \| detail_utf8[detail_len]` |
+
+`RejectReason`: `1` `UnknownDevice`, `2` `BadSignature`, `3` `Expired`, `4` `QuotaExceeded`, `5` `UnsupportedVersion`, `6` `PolicyDenied`.
+
+*Planned control messages:* `SessionSettings`, `RouteUpdate`, `StatsSubscribe`, `LogEvent`, DNS-over-stream.
+
+## 4. Proxy TCP Stream Framing (Implemented — M3)
+
+After `AuthOk` on Stream 0, each subsequent QUIC bidirectional stream carries one proxied TCP connection using RFC 1928 address types:
+
+1. **Client → Server target header:**
+   ```text
+   atyp:u8 | address | port:u16(BE)
+   ```
+   - `atyp = 0x01`: IPv4 (4 bytes)
+   - `atyp = 0x03`: Domain (`len:u8` + `len` UTF-8 bytes, `1..=255`)
+   - `atyp = 0x04`: IPv6 (16 bytes)
+2. **Server → Client connect reply:**
+   - Single byte `status:u8` using RFC 1928 reply codes (`0x00` succeeded, `0x01` general failure, `0x02` not allowed by egress ACL, `0x03` network unreachable, `0x04` host unreachable, `0x05` connection refused).
+3. **Full-duplex TCP bytes:** Half-close (`FIN`) propagates independently in both directions (`send.finish()` / `tw.shutdown()`).
+
+**Egress SSRF policy (implemented):** Before dialing, the server resolves the target host and rejects loopback, RFC 1918 private, CGNAT (`100.64.0.0/10`), link-local (`169.254.0.0/16`, `fe80::/10`), ULA (`fc00::/7`), unspecified, broadcast, multicast, and IPv4-mapped restricted IPv6 addresses unless `--allow-private` is explicitly passed.
+
+## 5. Datagram Framing (Core Implemented)
+
+8-byte header + payload (max payload `1350` bytes):
+
+```text
+version:u8 | flags:u8 | reserved:u16 | length:u16(BE) | af:u8 | hop:u8 | payload[length]
 ```
 
-- `af`: 4 = IPv4, 6 = IPv6, 0 = keepalive (empty payload).
-- `flags`: interface/priority hints (DF, ECN, DSCP bucket); unknown bits are ignored.
-- `payload`: raw IP packet (or an ICMP/ICMPv6 packet).
-- IP packet size: client MUST fragment/trim to path MTU; the server enforces a max datagram size
-  (default 1350 bytes) and drops oversized packets with an `ICMP Fragmentation Needed` if possible.
-- QUIC DATAGRAM is not retransmitted — reliable delivery is left to TCP/QUIC streams inside the
-  tunnel, exactly as with ordinary IP.
+- `af`: `0` = Keepalive (empty payload), `4` = IPv4 (non-empty), `6` = IPv6 (non-empty).
+- `flags`: `0x01` `DONT_FRAGMENT`, `0x02` `ECN_CAPABLE`; unknown bits ignored for forward compatibility.
 
-## 4. Control streams
+## 6. Planned Security & Transport Features
 
-- **Stream 0 (control, bidirectional):** length-prefixed CBOR/T: `SessionSettings`, `RouteUpdate`,
-  `StatsSubscribe`, `Ping/Pong`, `LogEvent`.
-- **DNS:** server provides a DNS-over-stream resolver on a configured stream; a client may also
-  send DNS over UDP inside the tunnel.
-- **Config sync:** the panel pushes profile routing rules and endpoint settings; the client stores
-  them locally with an `ETag`/hash and only fetches deltas.
-
-The concrete message schema lives in `proto/control.capnp` (to be added in M1).
-
-## 5. Roaming and reconnects
-
-- QUIC connection IDs + server-issued `session_id` let the server resume a session after a
-  client's IP changes.
-- **0-RTT resume** is allowed only for a previously authenticated device using a server-issued
-  session ticket; replay protection uses a monotonic per-ticket counter stored on the server.
-- Idle timeout: 30 s default; keepalive every 10 s when idle.
-- The server keeps the last 1 s of datagram sequence state to suppress replays of duplicated 1-RTT
-  packets.
-
-## 6. Congestion, MTU and battery
-
-- QUIC congestion control: CUBIC by default, BBR optional.
-- UDP/QUIC is used for all traffic, including TCP-inside-tunnel: the tunnel remains reliable
-  end-to-end for TCP flows, while QUIC itself never retransmits DATAGRAM packets.
-- Mobile: clients use QUIC PING only when connected; on idle, connections are suspended after the
-  configured idle timeout and resumed with 0-RTT.
-
-## 7. Obfuscation profile
-
-- Server listens on UDP/443 and speaks a real QUIC/TLS 1.3 handshake with a valid certificate
-  (self-signed pinned or ACME-issued for a configured hostname).
-- On authentication failure or unsupported ALPN, the server can act as a **decoy HTTP/3
-  endpoint** (static site) to resist active probing.
-- No proprietary magic bytes before QUIC; TLS record sizes and timing are left to the QUIC stack.
-- `sar://` invitation links; legacy invitation links are imported only as a one-time migration
-  compatibility path and are never generated.
-
-## 8. Routing semantics
-
-- Routing rules (domain/IP/port/process/geo) are evaluated on the client as today; SARPROTO only
-  transports allowed flows. The server has its own egress ACL/policy.
-- Split tunnel modes: `proxy` (local SOCKS5/HTTP proxy) and `tun` (all system traffic), matching
-  the existing proxy/tun modes.
-- DNS leak protection: when TUN mode is active, all DNS goes through the tunnel unless the client
-  explicitly overrides it in routing.
-
-## 9. Limits in v0.1
-
-- IPv4 and IPv6 packet transport, UDP relay, DNS, TCP/MSS handling.
-- No multipath or MPQUIC; no onion routing; no custom congestion control.
-- Server-to-server chaining is out of scope.
-
-## 10. Security review checklist (must pass before beta)
-
-- [ ] external crypto review of TLS/QUIC usage and auth binding
-- [ ] replay/0-RTT window analysis
-- [ ] active-probe and decoy behavior test
-- [ ] fuzzing of control message parser
-- [ ] MTU/fragmentation and UDP amplification limits
+- Full TUN/IP packet forwarding & UDP relay / DNS-over-stream
+- TCP/TLS 1.3 fallback listener
+- 0-RTT resumption with monotonic replay counters
+- Decoy HTTP/3 static responder for active-probe resistance
+- `sar://` invitation links & control panel enrollment API
+- `cargo-fuzz` targets & external cryptographic security audit
