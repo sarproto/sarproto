@@ -18,11 +18,24 @@ use saturn_core::session::{AuthOutcome, AuthServer};
 use saturn_core::{ALPN, PROTOCOL_VERSION, SATURN_AUTH_REJECT_CODE, TLS_CHANNEL_BINDING_LABEL};
 use tokio::sync::{Mutex, Semaphore};
 
+pub mod admin_api;
+pub mod client_proxy;
+pub mod config;
+pub mod decoy;
+pub mod events;
 pub mod proxy;
+pub mod relay;
+pub mod server;
+pub mod tcp_mux;
+pub mod tls;
+pub mod tun;
+pub mod tunnel;
+
 pub use proxy::{
     spawn_proxy_server, spawn_proxy_server_with_config, start_socks_proxy,
     start_socks_proxy_with_config, ProxyClientConfig, ProxyServerConfig, SocksProxy,
 };
+pub use server::{start_saturn_server, RunningServer};
 
 pub const DEFAULT_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(10);
 pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(60);

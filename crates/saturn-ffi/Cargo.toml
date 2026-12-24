@@ -1,0 +1,25 @@
+[package]
+name = "saturn-ffi"
+description = "C-ABI and Android JNI bindings for embedding SATURN v1.0 client core in Android, iOS, macOS, and Windows apps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "saturn_ffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+saturn-core = { path = "../saturn-core" }
+saturn-node = { path = "../saturn-node" }
+ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast", "rand_core"] }
+base64 = "0.22"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"

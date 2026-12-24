@@ -1,0 +1,5 @@
+framework module SaturnCore {
+    umbrella header "saturn_ffi.h"
+    export *
+    module * { export * }
+}
