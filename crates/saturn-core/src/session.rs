@@ -1,4 +1,4 @@
-//! Server-side authentication state for SARTUN with replay protection and one-use grants.
+//! Server-side authentication state for SATURN with replay protection and one-use grants.
 //!
 //! Tracks enrolled device keys, rejects replayed `(device_pubkey, session_nonce)` pairs within
 //! the configured clock-skew window, prevents re-use of consumed enrollment grants (even after

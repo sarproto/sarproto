@@ -1,4 +1,4 @@
-//! SARTUN reference node: QUIC v1 / TLS 1.3 transport, channel-bound Ed25519 authentication,
+//! SATURN reference node: QUIC v1 / TLS 1.3 transport, channel-bound Ed25519 authentication,
 //! datagram echo server/client (M2), and authenticated SOCKS5-over-QUIC TCP proxy (M3).
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -12,10 +12,10 @@ use rand_core::RngCore;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
 use rustls::{DigitallySignedStruct, Error as RustlsError, SignatureScheme};
-use sartun_core::auth::{sign_auth, verifying_key_bytes};
-use sartun_core::control::{AuthRequest, ControlMessage, MAX_CONTROL_FRAME};
-use sartun_core::session::{AuthOutcome, AuthServer};
-use sartun_core::{ALPN, PROTOCOL_VERSION, SAR_AUTH_REJECT_CODE, TLS_CHANNEL_BINDING_LABEL};
+use saturn_core::auth::{sign_auth, verifying_key_bytes};
+use saturn_core::control::{AuthRequest, ControlMessage, MAX_CONTROL_FRAME};
+use saturn_core::session::{AuthOutcome, AuthServer};
+use saturn_core::{ALPN, PROTOCOL_VERSION, SATURN_AUTH_REJECT_CODE, TLS_CHANNEL_BINDING_LABEL};
 use tokio::sync::{Mutex, Semaphore};
 
 pub mod proxy;
@@ -28,7 +28,7 @@ pub const DEFAULT_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(10);
 pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 pub const DEFAULT_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 pub const DEFAULT_MAX_CONNECTIONS: usize = 1024;
-pub const DEFAULT_SNI: &str = "sartun";
+pub const DEFAULT_SNI: &str = "saturn";
 
 pub(crate) struct TestPki {
     pub(crate) cert: CertificateDer<'static>,
@@ -38,7 +38,7 @@ pub(crate) struct TestPki {
 impl TestPki {
     /// Build a deterministic self-signed certificate for a server identity key.
     ///
-    /// The certificate's Ed25519 public key is the server's SARTUN identity key, so a
+    /// The certificate's Ed25519 public key is the server's SATURN identity key, so a
     /// client that pins the certificate also pins the identity that signs enrollment grants.
     pub(crate) fn from_signing_key(
         server_key: &SigningKey,
@@ -175,7 +175,7 @@ pub(crate) async fn read_control_frame(recv: &mut RecvStream) -> Option<Vec<u8>>
 pub(crate) async fn send_auth_reject_and_close(
     conn: &Connection,
     send: &mut quinn::SendStream,
-    reply: sartun_core::AuthReject,
+    reply: saturn_core::AuthReject,
 ) {
     let mut out = Vec::new();
     if ControlMessage::AuthReject(reply).encode(&mut out).is_ok() {
@@ -184,7 +184,7 @@ pub(crate) async fn send_auth_reject_and_close(
         // Give the peer a brief window to read the AuthReject frame before CONNECTION_CLOSE.
         let _ = tokio::time::timeout(Duration::from_millis(250), send.stopped()).await;
     }
-    conn.close(SAR_AUTH_REJECT_CODE.into(), b"auth rejected");
+    conn.close(SATURN_AUTH_REJECT_CODE.into(), b"auth rejected");
 }
 
 /// Start a datagram echo server endpoint on `addr` (M2 reference server).
@@ -198,7 +198,7 @@ pub async fn spawn_server(
     let endpoint = Endpoint::server(server_config, addr)?;
 
     let mut auth = AuthServer::new(&server_key, 120_000);
-    let grant = sartun_core::EnrollmentGrant::issue(
+    let grant = saturn_core::EnrollmentGrant::issue(
         &server_key,
         enrolled_device,
         now.saturating_add(300_000),
@@ -238,7 +238,7 @@ pub async fn spawn_server(
                     return;
                 };
                 let Ok(ControlMessage::AuthRequest(req)) = ControlMessage::decode(&buf) else {
-                    conn.close(SAR_AUTH_REJECT_CODE.into(), b"invalid auth frame");
+                    conn.close(SATURN_AUTH_REJECT_CODE.into(), b"invalid auth frame");
                     return;
                 };
                 let outcome = auth.lock().await.handle_auth(&req, &binding, now_ms());
@@ -372,7 +372,7 @@ pub async fn run_client(
 mod tests {
     use super::*;
     use ed25519_dalek::SigningKey;
-    use sartun_core::datagram::{AddressFamily, Datagram, DatagramHeader};
+    use saturn_core::datagram::{AddressFamily, Datagram, DatagramHeader};
 
     fn key(seed: u8) -> SigningKey {
         SigningKey::from_bytes(&[seed; 32])

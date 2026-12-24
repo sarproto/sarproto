@@ -4,21 +4,21 @@ use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
 use rustls::pki_types::CertificateDer;
-use sartun_core::auth::{generate_signing_key, verifying_key_bytes};
-use sartun_node::proxy::{start_socks_proxy_with_config, ProxyClientConfig};
-use sartun_node::DEFAULT_SNI;
+use saturn_core::auth::{generate_signing_key, verifying_key_bytes};
+use saturn_node::proxy::{start_socks_proxy_with_config, ProxyClientConfig};
+use saturn_node::DEFAULT_SNI;
 
 const USAGE: &str = "\
-Usage: sartun-client [OPTIONS] (--device-key <64-hex> | --device-key-file <PATH>)
-       sartun-client --generate-device
+Usage: saturn-client [OPTIONS] (--device-key <64-hex> | --device-key-file <PATH>)
+       saturn-client --generate-device
 
 Options:
   --generate-device           Generate a new Ed25519 device key pair and exit
   --server <HOST:PORT>        Server address or hostname:port (default: 127.0.0.1:4433)
-  --sni <NAME>                TLS SNI hostname (default: sartun)
+  --sni <NAME>                TLS SNI hostname (default: saturn)
   --pin-file <PATH>           Pinned server DER certificate (default: server-cert.der)
   --listen <IP:PORT>          Local SOCKS5 listen address (default: 127.0.0.1:1080)
-  --device-key <64-hex>       Device Ed25519 secret key (or env SARTUN_DEVICE_KEY)
+  --device-key <64-hex>       Device Ed25519 secret key (or env SATURN_DEVICE_KEY)
   --device-key-file <PATH>    Read device secret key hex from file
   -V, --version               Print version and exit
   -h, --help                  Print help and exit";
@@ -80,7 +80,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return Ok(());
             }
             "-V" | "--version" => {
-                println!("sartun-client {}", env!("CARGO_PKG_VERSION"));
+                println!("saturn-client {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
             "--generate-device" => {
@@ -125,15 +125,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let device_key = if let Some(h) = device_key_hex {
-        eprintln!("warning: passing --device-key on CLI exposes it to local process lists; prefer --device-key-file or SARTUN_DEVICE_KEY");
+        eprintln!("warning: passing --device-key on CLI exposes it to local process lists; prefer --device-key-file or SATURN_DEVICE_KEY");
         key_from_hex(&h, "--device-key")?
-    } else if let Ok(h) = std::env::var("SARTUN_DEVICE_KEY") {
-        key_from_hex(&h, "SARTUN_DEVICE_KEY")?
+    } else if let Ok(h) = std::env::var("SATURN_DEVICE_KEY") {
+        key_from_hex(&h, "SATURN_DEVICE_KEY")?
     } else if let Some(path) = device_key_file {
         let content = std::fs::read_to_string(&path)?;
         key_from_hex(&content, "--device-key-file")?
     } else {
-        return Err("one of --device-key, --device-key-file, or SARTUN_DEVICE_KEY is required (or pass --generate-device)".into());
+        return Err("one of --device-key, --device-key-file, or SATURN_DEVICE_KEY is required (or pass --generate-device)".into());
     };
 
     let pin_bytes = std::fs::read(&pin_file)
@@ -155,7 +155,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     )
     .await
     .map_err(|e| format!("client startup failed: {e}"))?;
-    println!("sartun-client SOCKS5 listening on {}", proxy.local_addr);
+    println!("saturn-client SOCKS5 listening on {}", proxy.local_addr);
 
     wait_shutdown_signal().await;
     proxy.endpoint.close(0u32.into(), b"shutdown");

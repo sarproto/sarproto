@@ -1,6 +1,6 @@
 [package]
-name = "sartun-core"
-description = "SARTUN core wire primitives: datagram framing, control messages, Ed25519 authentication, and replay-protected sessions"
+name = "saturn-core"
+description = "SATURN core wire primitives: datagram framing, control messages, Ed25519 authentication, and replay-protected sessions"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,15 +1,15 @@
-# SARTUN Protocol Specification (v0.2 MVP)
+# SATURN Protocol Specification (v0.2 MVP)
 
 ## 0. Scope
 
-SARTUN is a tunnel protocol carrying IPv4/IPv6 traffic and control messages between a client and an exit node. It is a **VPN transport protocol**, not an anonymity network.
+SATURN is a tunnel protocol carrying IPv4/IPv6 traffic and control messages between a client and an exit node. It is a **VPN transport protocol**, not an anonymity network.
 
-> This specification distinguishes between what is **implemented today** in `v0.3.0` (`crates/sartun-core` + `crates/sartun-node`) and what is **planned** for future milestones (see [ROADMAP.md](ROADMAP.md)).
+> This specification distinguishes between what is **implemented today** in `v0.3.0` (`crates/saturn-core` + `crates/saturn-node`) and what is **planned** for future milestones (see [ROADMAP.md](ROADMAP.md)).
 
 ## 1. Transport
 
 - **Primary transport (implemented):** QUIC v1 (RFC 9000) with TLS 1.3 (RFC 8446) over UDP using `quinn` + `rustls` (`ring`).
-- **ALPN:** `sartun/1`.
+- **ALPN:** `saturn/1`.
 - **Keepalive & Idle Timeout (implemented):** 10 s keepalive ping, 60 s idle timeout, automatic client reconnect on disconnect.
 - **Datagrams (framing implemented, echo server/client implemented):** QUIC DATAGRAM extension (RFC 9221).
 - **Streams (implemented):** QUIC bidirectional streams carry Stream 0 control auth and subsequent TCP proxy streams.
@@ -19,10 +19,10 @@ SARTUN is a tunnel protocol carrying IPv4/IPv6 traffic and control messages betw
 
 - **Server identity (implemented):** Ed25519 keypair wrapped in a deterministic self-signed X.509 certificate (`server-cert.der`) pinned on the client.
 - **Device identity (implemented):** Per-device Ed25519 keypair. Public keys are enrolled on the server via `--device-pub` or server-signed one-use `EnrollmentGrant`.
-- **TLS 1.3 channel binding (implemented):** Both peers derive a 32-byte value via RFC 8446 §7.5 `export_keying_material(label="EXPORTER-sartun-auth-v1", context="")`.
-- **Signed auth transcript (`sartun-auth-v2`, implemented):**
+- **TLS 1.3 channel binding (implemented):** Both peers derive a 32-byte value via RFC 8446 §7.5 `export_keying_material(label="EXPORTER-saturn-auth-v1", context="")`.
+- **Signed auth transcript (`saturn-auth-v2`, implemented):**
   ```text
-  b"sartun-auth-v2" || version:u8 || device_pubkey[32] || session_nonce[16]
+  b"saturn-auth-v2" || version:u8 || device_pubkey[32] || session_nonce[16]
                       || timestamp_ms:u64(BE) || channel_binding[32]
   ```
 - **Replay & clock-skew protection (implemented):**
@@ -30,7 +30,7 @@ SARTUN is a tunnel protocol carrying IPv4/IPv6 traffic and control messages betw
   - Server checks `|now_ms - timestamp_ms| <= max_skew_ms` (default 120 s).
   - Server verifies the Ed25519 signature *before* inserting `(device_pubkey, session_nonce)` into its bounded replay cache (prevents cache poisoning by unauthenticated peers).
   - Consumed `EnrollmentGrant` nonces are tracked until expiry so revoked devices cannot re-enroll by replaying an old grant.
-- **Auth rejection (implemented):** Server sends `AuthReject`, flushes briefly, and closes the QUIC connection with application error code `0x1001` (`SAR_AUTH_REJECT_CODE`). No datagrams or proxy streams are processed before `AuthOk`.
+- **Auth rejection (implemented):** Server sends `AuthReject`, flushes briefly, and closes the QUIC connection with application error code `0x1001` (`SATURN_AUTH_REJECT_CODE`). No datagrams or proxy streams are processed before `AuthOk`.
 
 ## 3. Control Stream Framing (Implemented)
 
@@ -86,5 +86,5 @@ version:u8 | flags:u8 | reserved:u16 | length:u16(BE) | af:u8 | hop:u8 | payload
 - TCP/TLS 1.3 fallback listener
 - 0-RTT resumption with monotonic replay counters
 - Decoy HTTP/3 static responder for active-probe resistance
-- `sar://` invitation links & control panel enrollment API
+- `saturn://` invitation links & control panel enrollment API
 - `cargo-fuzz` targets & external cryptographic security audit

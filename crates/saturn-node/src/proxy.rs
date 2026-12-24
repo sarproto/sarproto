@@ -1,4 +1,4 @@
-//! SARTUN authenticated SOCKS5-over-QUIC TCP proxy (M3).
+//! SATURN authenticated SOCKS5-over-QUIC TCP proxy (M3).
 //!
 //! Control stream (first bidirectional QUIC stream): `AuthRequest` → `AuthOk` / `AuthReject`
 //! bound to the TLS 1.3 exporter value. Every subsequent bidirectional QUIC stream carries one
@@ -16,10 +16,10 @@ use std::time::Duration;
 use ed25519_dalek::SigningKey;
 use quinn::{Connection, Endpoint, RecvStream, SendStream};
 use rustls::pki_types::CertificateDer;
-use sartun_core::auth::{sign_auth, verifying_key_bytes};
-use sartun_core::control::{AuthRequest, ControlMessage, MAX_CONTROL_FRAME};
-use sartun_core::session::{AuthOutcome, AuthServer};
-use sartun_core::{PROTOCOL_VERSION, SAR_AUTH_REJECT_CODE};
+use saturn_core::auth::{sign_auth, verifying_key_bytes};
+use saturn_core::control::{AuthRequest, ControlMessage, MAX_CONTROL_FRAME};
+use saturn_core::session::{AuthOutcome, AuthServer};
+use saturn_core::{PROTOCOL_VERSION, SATURN_AUTH_REJECT_CODE};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{lookup_host, TcpListener, TcpStream};
 use tokio::sync::{Mutex, Semaphore};
@@ -48,7 +48,7 @@ const REP_ADDRESS_NOT_SUPPORTED: u8 = 0x08;
 const DEFAULT_DIAL_TIMEOUT: Duration = Duration::from_secs(15);
 const DEFAULT_SOCKS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Configuration for the SARTUN proxy server.
+/// Configuration for the SATURN proxy server.
 #[derive(Debug, Clone)]
 pub struct ProxyServerConfig {
     /// Permit forwarding to loopback, private RFC1918, link-local, and ULA targets.
@@ -73,7 +73,7 @@ impl Default for ProxyServerConfig {
 /// Configuration for the local SOCKS5-over-QUIC client proxy.
 #[derive(Debug, Clone)]
 pub struct ProxyClientConfig {
-    /// TLS SNI hostname presented to the server (defaults to `"sartun"`).
+    /// TLS SNI hostname presented to the server (defaults to `"saturn"`).
     pub server_name: String,
     /// Maximum concurrent local SOCKS5 TCP connections.
     pub max_local_connections: usize,
@@ -147,7 +147,7 @@ pub async fn spawn_proxy_server_with_config(
 
     let mut auth = AuthServer::new(&server_key, config.max_skew_ms);
     for device_pub in enrolled_devices {
-        let grant = sartun_core::EnrollmentGrant::issue(
+        let grant = saturn_core::EnrollmentGrant::issue(
             &server_key,
             *device_pub,
             now.saturating_add(300_000),
@@ -191,7 +191,7 @@ pub async fn spawn_proxy_server_with_config(
                     return;
                 };
                 let Ok(ControlMessage::AuthRequest(req)) = ControlMessage::decode(&frame) else {
-                    conn.close(SAR_AUTH_REJECT_CODE.into(), b"invalid auth frame");
+                    conn.close(SATURN_AUTH_REJECT_CODE.into(), b"invalid auth frame");
                     return;
                 };
                 let outcome = auth.lock().await.handle_auth(&req, &binding, now_ms());
@@ -208,7 +208,7 @@ pub async fn spawn_proxy_server_with_config(
                     }
                     AuthOutcome::Rejected { reply } => {
                         eprintln!(
-                            "sartun-server: rejected peer {peer}: {:?} ({})",
+                            "saturn-server: rejected peer {peer}: {:?} ({})",
                             reply.reason, reply.detail
                         );
                         send_auth_reject_and_close(&conn, &mut send, reply).await;
@@ -428,7 +428,7 @@ impl SessionPool {
         )
         .await??;
         if let Err(err) = authenticate(&conn, &self.device_key).await {
-            conn.close(SAR_AUTH_REJECT_CODE.into(), b"client auth failed");
+            conn.close(SATURN_AUTH_REJECT_CODE.into(), b"client auth failed");
             return Err(err);
         }
         Ok(conn)
@@ -612,7 +612,7 @@ async fn handle_socks_client(
     let (mut send, mut recv) = match pool.open_bi().await {
         Ok(streams) => streams,
         Err(err) => {
-            eprintln!("sartun-client: tunnel error for {host}:{port}: {err}");
+            eprintln!("saturn-client: tunnel error for {host}:{port}: {err}");
             let _ = send_socks_reply(&mut local, REP_NETWORK_UNREACHABLE).await;
             return Ok(());
         }
@@ -747,14 +747,14 @@ mod tests {
         client.read_exact(&mut reply).await.unwrap();
         assert_eq!(&reply[..2], &[5, REP_SUCCEEDED]);
 
-        client.write_all(b"hello through sartun").await.unwrap();
+        client.write_all(b"hello through saturn").await.unwrap();
         client.shutdown().await.unwrap();
         let mut buf = Vec::new();
         tokio::time::timeout(Duration::from_secs(5), client.read_to_end(&mut buf))
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(buf, b"hello through sartun");
+        assert_eq!(buf, b"hello through saturn");
 
         proxy.endpoint.close(0u32.into(), b"done");
         endpoint.close(0u32.into(), b"done");

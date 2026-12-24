@@ -1,14 +1,14 @@
-# SARTUN Architecture
+# SATURN Architecture
 
-## Current Workspace (`sartun`)
+## Current Workspace (`saturn`)
 
 All protocol crates and MVP binaries live inside a single Rust Cargo workspace:
 
 ```text
 ┌──────────────────────────────────────────────────────────┐
-│                 sartun (Cargo workspace)               │
+│                 saturn (Cargo workspace)               │
 ├───────────────────────────┬──────────────────────────────┤
-│      sartun-core        │        sartun-node         │
+│      saturn-core        │        saturn-node         │
 │  • Datagram 8B codec      │  • quinn + rustls (ring)     │
 │  • Control stream codec   │  • Deterministic Ed25519 TLS │
 │  • Ed25519 auth + binding │  • Replay-safe auth handler  │
@@ -18,17 +18,17 @@ All protocol crates and MVP binaries live inside a single Rust Cargo workspace:
                                            │
                     ┌──────────────────────┴──────────────────────┐
                     │                                             │
-            sartun-server                               sartun-client
+            saturn-server                               saturn-client
      (QUIC/TLS 1.3 exit proxy)                    (local SOCKS5 -> QUIC tunnel)
 ```
 
 ## Companion Ecosystem Integration
 
-SARTUN is designed to become the native transport engine for the wider [SarTun ecosystem](https://sartun-vpn.github.io/):
+SATURN is designed to become the native transport engine for the wider [Saturn ecosystem](https://saturn-vpn.github.io/):
 
-- **[st-panel](https://github.com/sartun-vpn/st-panel)** — Self-hosted control panel that will manage device enrollments, keys, quotas, and `sar://` exports.
-- **[st-client-shared](https://github.com/sartun-vpn/st-client-shared)** — Portable .NET 10 core where the `IVpnBackend` contract isolates transport engines from routing, subscriptions, and ViewModels.
-- **Desktop & mobile heads** — Windows (`WPF`), macOS (`Avalonia`), Android (`VpnService`), and iOS (`NetworkExtension`) will adopt `sartun-client` via local IPC or embedded C ABI once TUN/UDP milestones (M5) ship.
+- **[saturn-panel](https://github.com/saturn-vpn/saturn-panel)** — Self-hosted control panel that will manage device enrollments, keys, quotas, and `saturn://` exports.
+- **[saturn-client-shared](https://github.com/saturn-vpn/saturn-client-shared)** — Portable .NET 10 core where the `IVpnBackend` contract isolates transport engines from routing, subscriptions, and ViewModels.
+- **Desktop & mobile heads** — Windows (`WPF`), macOS (`Avalonia`), Android (`VpnService`), and iOS (`NetworkExtension`) will adopt `saturn-client` via local IPC or embedded C ABI once TUN/UDP milestones (M5) ship.
 
 ## Why Rust for the Protocol Engine?
 

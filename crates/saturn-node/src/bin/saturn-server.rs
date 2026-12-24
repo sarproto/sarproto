@@ -3,18 +3,18 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
-use sartun_core::auth::{generate_signing_key, verifying_key_bytes, verifying_key_from_bytes};
-use sartun_node::proxy::{spawn_proxy_server_with_config, ProxyServerConfig};
-use sartun_node::{now_ms, server_certificate, DEFAULT_MAX_CONNECTIONS};
+use saturn_core::auth::{generate_signing_key, verifying_key_bytes, verifying_key_from_bytes};
+use saturn_node::proxy::{spawn_proxy_server_with_config, ProxyServerConfig};
+use saturn_node::{now_ms, server_certificate, DEFAULT_MAX_CONNECTIONS};
 
 const USAGE: &str = "\
-Usage: sartun-server [OPTIONS] --device-pub <64-hex>
+Usage: saturn-server [OPTIONS] --device-pub <64-hex>
 
 Options:
   --listen <IP:PORT>          Listen address (default: 127.0.0.1:4433)
   --cert-out <PATH>           Write pinned server DER certificate (default: server-cert.der)
   --device-pub <64-hex>       Enrolled Ed25519 device public key (repeatable)
-  --server-key <64-hex>       Server Ed25519 secret key (or env SARTUN_SERVER_KEY)
+  --server-key <64-hex>       Server Ed25519 secret key (or env SATURN_SERVER_KEY)
   --server-key-file <PATH>    Read/create persistent server secret key (0600 on Unix)
   --allow-private             Allow forwarding to loopback/private/link-local targets
   --max-connections <N>       Maximum concurrent connections (default: 1024)
@@ -109,7 +109,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return Ok(());
             }
             "-V" | "--version" => {
-                println!("sartun-server {}", env!("CARGO_PKG_VERSION"));
+                println!("saturn-server {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
             "--listen" => listen_str = next_val(flag, inline, &mut iter)?,
@@ -150,10 +150,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|e| format!("invalid --listen '{listen_str}': {e}"))?;
 
     let server_key = if let Some(h) = server_key_hex {
-        eprintln!("warning: passing --server-key on CLI exposes it to local process lists; prefer --server-key-file or SARTUN_SERVER_KEY");
+        eprintln!("warning: passing --server-key on CLI exposes it to local process lists; prefer --server-key-file or SATURN_SERVER_KEY");
         key_from_hex(&h, "--server-key")?
-    } else if let Ok(h) = std::env::var("SARTUN_SERVER_KEY") {
-        key_from_hex(&h, "SARTUN_SERVER_KEY")?
+    } else if let Ok(h) = std::env::var("SATURN_SERVER_KEY") {
+        key_from_hex(&h, "SATURN_SERVER_KEY")?
     } else if let Some(ref path) = server_key_file {
         if path.exists() {
             let content = std::fs::read_to_string(path)?;
@@ -196,7 +196,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     )
     .await
     .map_err(|e| format!("server startup failed: {e}"))?;
-    println!("sartun-server listening on {}", endpoint.local_addr()?);
+    println!("saturn-server listening on {}", endpoint.local_addr()?);
 
     wait_shutdown_signal().await;
     endpoint.close(0u32.into(), b"shutdown");
