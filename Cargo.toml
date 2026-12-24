@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/sarproto-core", "crates/sarproto-node"]
+members = ["crates/sartun-core", "crates/sartun-node"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/sarproto/sarproto"
-homepage = "https://sarproto.github.io/protocol/"
+repository = "https://github.com/sartun-vpn/sartun"
+homepage = "https://sartun-vpn.github.io/protocol/"

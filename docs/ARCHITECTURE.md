@@ -1,14 +1,14 @@
-# SARPROTO Architecture
+# SARTUN Architecture
 
-## Current Workspace (`sarproto`)
+## Current Workspace (`sartun`)
 
 All protocol crates and MVP binaries live inside a single Rust Cargo workspace:
 
 ```text
 ┌──────────────────────────────────────────────────────────┐
-│                 sarproto (Cargo workspace)               │
+│                 sartun (Cargo workspace)               │
 ├───────────────────────────┬──────────────────────────────┤
-│      sarproto-core        │        sarproto-node         │
+│      sartun-core        │        sartun-node         │
 │  • Datagram 8B codec      │  • quinn + rustls (ring)     │
 │  • Control stream codec   │  • Deterministic Ed25519 TLS │
 │  • Ed25519 auth + binding │  • Replay-safe auth handler  │
@@ -18,17 +18,17 @@ All protocol crates and MVP binaries live inside a single Rust Cargo workspace:
                                            │
                     ┌──────────────────────┴──────────────────────┐
                     │                                             │
-            sarproto-server                               sarproto-client
+            sartun-server                               sartun-client
      (QUIC/TLS 1.3 exit proxy)                    (local SOCKS5 -> QUIC tunnel)
 ```
 
 ## Companion Ecosystem Integration
 
-SARPROTO is designed to become the native transport engine for the wider [SarProto ecosystem](https://sarproto.github.io/):
+SARTUN is designed to become the native transport engine for the wider [SarTun ecosystem](https://sartun-vpn.github.io/):
 
-- **[sp-panel](https://github.com/sarproto/sp-panel)** — Self-hosted control panel that will manage device enrollments, keys, quotas, and `sar://` exports.
-- **[sp-client-shared](https://github.com/sarproto/sp-client-shared)** — Portable .NET 10 core where the `IVpnBackend` contract isolates transport engines from routing, subscriptions, and ViewModels.
-- **Desktop & mobile heads** — Windows (`WPF`), macOS (`Avalonia`), Android (`VpnService`), and iOS (`NetworkExtension`) will adopt `sarproto-client` via local IPC or embedded C ABI once TUN/UDP milestones (M5) ship.
+- **[st-panel](https://github.com/sartun-vpn/st-panel)** — Self-hosted control panel that will manage device enrollments, keys, quotas, and `sar://` exports.
+- **[st-client-shared](https://github.com/sartun-vpn/st-client-shared)** — Portable .NET 10 core where the `IVpnBackend` contract isolates transport engines from routing, subscriptions, and ViewModels.
+- **Desktop & mobile heads** — Windows (`WPF`), macOS (`Avalonia`), Android (`VpnService`), and iOS (`NetworkExtension`) will adopt `sartun-client` via local IPC or embedded C ABI once TUN/UDP milestones (M5) ship.
 
 ## Why Rust for the Protocol Engine?
 

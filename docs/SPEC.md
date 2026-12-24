@@ -1,15 +1,15 @@
-# SARPROTO Protocol Specification (v0.2 MVP)
+# SARTUN Protocol Specification (v0.2 MVP)
 
 ## 0. Scope
 
-SARPROTO is a tunnel protocol carrying IPv4/IPv6 traffic and control messages between a client and an exit node. It is a **VPN transport protocol**, not an anonymity network.
+SARTUN is a tunnel protocol carrying IPv4/IPv6 traffic and control messages between a client and an exit node. It is a **VPN transport protocol**, not an anonymity network.
 
-> This specification distinguishes between what is **implemented today** in `v0.2.0` (`crates/sarproto-core` + `crates/sarproto-node`) and what is **planned** for future milestones (see [ROADMAP.md](ROADMAP.md)).
+> This specification distinguishes between what is **implemented today** in `v0.3.0` (`crates/sartun-core` + `crates/sartun-node`) and what is **planned** for future milestones (see [ROADMAP.md](ROADMAP.md)).
 
 ## 1. Transport
 
 - **Primary transport (implemented):** QUIC v1 (RFC 9000) with TLS 1.3 (RFC 8446) over UDP using `quinn` + `rustls` (`ring`).
-- **ALPN:** `sarproto/1`.
+- **ALPN:** `sartun/1`.
 - **Keepalive & Idle Timeout (implemented):** 10 s keepalive ping, 60 s idle timeout, automatic client reconnect on disconnect.
 - **Datagrams (framing implemented, echo server/client implemented):** QUIC DATAGRAM extension (RFC 9221).
 - **Streams (implemented):** QUIC bidirectional streams carry Stream 0 control auth and subsequent TCP proxy streams.
@@ -19,10 +19,10 @@ SARPROTO is a tunnel protocol carrying IPv4/IPv6 traffic and control messages be
 
 - **Server identity (implemented):** Ed25519 keypair wrapped in a deterministic self-signed X.509 certificate (`server-cert.der`) pinned on the client.
 - **Device identity (implemented):** Per-device Ed25519 keypair. Public keys are enrolled on the server via `--device-pub` or server-signed one-use `EnrollmentGrant`.
-- **TLS 1.3 channel binding (implemented):** Both peers derive a 32-byte value via RFC 8446 §7.5 `export_keying_material(label="EXPORTER-sarproto-auth-v1", context="")`.
-- **Signed auth transcript (`sarproto-auth-v2`, implemented):**
+- **TLS 1.3 channel binding (implemented):** Both peers derive a 32-byte value via RFC 8446 §7.5 `export_keying_material(label="EXPORTER-sartun-auth-v1", context="")`.
+- **Signed auth transcript (`sartun-auth-v2`, implemented):**
   ```text
-  b"sarproto-auth-v2" || version:u8 || device_pubkey[32] || session_nonce[16]
+  b"sartun-auth-v2" || version:u8 || device_pubkey[32] || session_nonce[16]
                       || timestamp_ms:u64(BE) || channel_binding[32]
   ```
 - **Replay & clock-skew protection (implemented):**

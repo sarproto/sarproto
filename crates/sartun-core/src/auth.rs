@@ -1,4 +1,4 @@
-//! Authentication primitives for SARPROTO.
+//! Authentication primitives for SARTUN.
 //!
 //! Uses Ed25519 only (no custom cryptography): devices sign an auth transcript bound to the
 //! TLS 1.3 exporter value (RFC 8446 §7.5) with a per-device key; the server signs one-use
@@ -9,8 +9,8 @@ use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use crate::error::ProtocolError;
 use crate::PROTOCOL_VERSION;
 
-const AUTH_CONTEXT: &[u8] = b"sarproto-auth-v2";
-const ENROLL_CONTEXT: &[u8] = b"sarproto-enroll-v1";
+const AUTH_CONTEXT: &[u8] = b"sartun-auth-v2";
+const ENROLL_CONTEXT: &[u8] = b"sartun-enroll-v1";
 
 /// Generate a random Ed25519 signing key.
 pub fn generate_signing_key() -> SigningKey {

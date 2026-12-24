@@ -1,6 +1,6 @@
 [package]
-name = "sarproto-node"
-description = "SARPROTO reference node: QUIC/TLS 1.3 transport, authenticated SOCKS5-over-QUIC proxy, and CLI binaries"
+name = "sartun-node"
+description = "SARTUN reference node: QUIC/TLS 1.3 transport, authenticated SOCKS5-over-QUIC proxy, and CLI binaries"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,7 +8,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-sarproto-core = { path = "../sarproto-core" }
+sartun-core = { path = "../sartun-core" }
 ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast", "rand_core"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 quinn = "0.11"

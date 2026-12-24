@@ -66,30 +66,30 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          archive="sarproto-${{ matrix.slug }}-${tag}.tar.gz"
+          archive="sartun-${{ matrix.slug }}-${tag}.tar.gz"
           mkdir -p dist
           if [ "${{ matrix.os }}" = "macos-15" ]; then
-            cargo build --locked --release -p sarproto-node --bin sarproto-server --bin sarproto-client --target x86_64-apple-darwin
-            cargo build --locked --release -p sarproto-node --bin sarproto-server --bin sarproto-client --target aarch64-apple-darwin
-            lipo -create -output dist/sarproto-server \
-              target/x86_64-apple-darwin/release/sarproto-server \
-              target/aarch64-apple-darwin/release/sarproto-server
-            lipo -create -output dist/sarproto-client \
-              target/x86_64-apple-darwin/release/sarproto-client \
-              target/aarch64-apple-darwin/release/sarproto-client
-            chmod +x dist/sarproto-server dist/sarproto-client
+            cargo build --locked --release -p sartun-node --bin sartun-server --bin sartun-client --target x86_64-apple-darwin
+            cargo build --locked --release -p sartun-node --bin sartun-server --bin sartun-client --target aarch64-apple-darwin
+            lipo -create -output dist/sartun-server \
+              target/x86_64-apple-darwin/release/sartun-server \
+              target/aarch64-apple-darwin/release/sartun-server
+            lipo -create -output dist/sartun-client \
+              target/x86_64-apple-darwin/release/sartun-client \
+              target/aarch64-apple-darwin/release/sartun-client
+            chmod +x dist/sartun-server dist/sartun-client
             cp README.md LICENSE dist/
           else
-            cargo build --locked --release -p sarproto-node --bin sarproto-server --bin sarproto-client
+            cargo build --locked --release -p sartun-node --bin sartun-server --bin sartun-client
             ext=""
             if [ "${{ matrix.os }}" = "windows-latest" ]; then ext=".exe"; fi
-            cp "target/release/sarproto-server${ext}" "target/release/sarproto-client${ext}" README.md LICENSE dist/
+            cp "target/release/sartun-server${ext}" "target/release/sartun-client${ext}" README.md LICENSE dist/
           fi
           tar -czf "${archive}" -C dist .
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.slug }}
-          path: sarproto-${{ matrix.slug }}-${{ github.ref_name }}.tar.gz
+          path: sartun-${{ matrix.slug }}-${{ github.ref_name }}.tar.gz
           if-no-files-found: error
 
   publish-release:
@@ -108,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           cd release-assets
-          sha256sum sarproto-*.tar.gz > SHA256SUMS.txt
+          sha256sum sartun-*.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Create release
         uses: softprops/action-gh-release@v2
@@ -116,5 +116,5 @@ jobs:
           generate_release_notes: true
           make_latest: true
           files: |
-            release-assets/sarproto-*.tar.gz
+            release-assets/sartun-*.tar.gz
             release-assets/SHA256SUMS.txt

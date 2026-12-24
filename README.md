@@ -1,30 +1,30 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/sarproto/.github/main/assets/banners/sarproto.svg" alt="SARPROTO Banner" width="100%" />
+  <img src="https://raw.githubusercontent.com/sartun-vpn/.github/main/assets/banners/sartun.svg" alt="SARTUN Banner" width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/sarproto/sarproto/actions/workflows/ci.yml"><img src="https://github.com/sarproto/sarproto/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/sarproto/sarproto/releases/latest"><img src="https://img.shields.io/github/v/release/sarproto/sarproto?color=6C9CFF&label=release" alt="Latest Release" /></a>
-  <a href="https://sarproto.github.io/protocol/"><img src="https://img.shields.io/badge/docs-sarproto.github.io-8B5CF6" alt="Documentation" /></a>
+  <a href="https://github.com/sartun-vpn/sartun/actions/workflows/ci.yml"><img src="https://github.com/sartun-vpn/sartun/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/sartun-vpn/sartun/releases/latest"><img src="https://img.shields.io/github/v/release/sartun-vpn/sartun?color=6C9CFF&label=release" alt="Latest Release" /></a>
+  <a href="https://sartun-vpn.github.io/protocol/"><img src="https://img.shields.io/badge/docs-sartun-vpn.github.io-8B5CF6" alt="Documentation" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/rust-stable-orange" alt="Rust" />
 </p>
 
 <p align="center">
-  <a href="https://sarproto.github.io/">Home</a> ·
-  <a href="https://sarproto.github.io/protocol/">Protocol Docs</a> ·
-  <a href="https://github.com/sarproto/sp-panel">Control Panel</a> ·
-  <a href="https://github.com/sarproto/sp-client-windows">Windows</a> ·
-  <a href="https://github.com/sarproto/sp-client-macos">macOS</a> ·
-  <a href="https://github.com/sarproto/sp-client-android">Android</a> ·
-  <a href="https://github.com/sarproto/sp-client-ios">iOS</a>
+  <a href="https://sartun-vpn.github.io/">Home</a> ·
+  <a href="https://sartun-vpn.github.io/protocol/">Protocol Docs</a> ·
+  <a href="https://github.com/sartun-vpn/st-panel">Control Panel</a> ·
+  <a href="https://github.com/sartun-vpn/st-client-windows">Windows</a> ·
+  <a href="https://github.com/sartun-vpn/st-client-macos">macOS</a> ·
+  <a href="https://github.com/sartun-vpn/st-client-android">Android</a> ·
+  <a href="https://github.com/sartun-vpn/st-client-ios">iOS</a>
 </p>
 
-# SARPROTO
+# SARTUN
 
-**SARPROTO** is a modern, self-contained encrypted tunnel protocol designed around **QUIC v1**, **TLS 1.3**, **Ed25519** device identity, and practical censorship resistance. It powers the open-source [SarProto ecosystem](https://sarproto.github.io/).
+**SARTUN** is a modern, self-contained encrypted tunnel protocol designed around **QUIC v1**, **TLS 1.3**, **Ed25519** device identity, and practical censorship resistance. It powers the open-source [SarTun ecosystem](https://sartun-vpn.github.io/).
 
-> **Status: v0.2.0 MVP.** Working Rust workspace (`sarproto-core` + `sarproto-node`) shipping cross-platform `sarproto-server` and `sarproto-client` binaries with TLS 1.3 channel-bound authentication, replay protection, RFC 1928 SOCKS5-over-QUIC TCP proxy (IPv4, IPv6, domains), egress SSRF protection, and automatic reconnect.
+> **Status: v0.3.0 MVP.** Working Rust workspace (`sartun-core` + `sartun-node`) shipping cross-platform `sartun-server` and `sartun-client` binaries with TLS 1.3 channel-bound authentication, replay protection, RFC 1928 SOCKS5-over-QUIC TCP proxy (IPv4, IPv6, domains), egress SSRF protection, and automatic reconnect.
 
 ## Goals
 
@@ -36,23 +36,23 @@
 
 ## Quick Start
 
-Download prebuilt binaries from [GitHub Releases](https://github.com/sarproto/sarproto/releases/latest) (verified against `SHA256SUMS.txt`), or build from source with `cargo build --release --workspace`.
+Download prebuilt binaries from [GitHub Releases](https://github.com/sartun-vpn/sartun/releases/latest) (verified against `SHA256SUMS.txt`), or build from source with `cargo build --release --workspace`.
 
 ```bash
 # 1. Generate a device Ed25519 key pair on the client
-./sarproto-client --generate-device
+./sartun-client --generate-device
 # Save device-key in a restricted file (chmod 600 device.key)
 # Copy device-pub hex to pass to the server
 
 # 2. Start the server with a persistent identity key (auto-created with 0600 perms)
-./sarproto-server \
+./sartun-server \
   --listen 0.0.0.0:4433 \
   --server-key-file server.key \
   --cert-out server-cert.der \
   --device-pub <DEVICE_PUB_HEX>
 
 # 3. Copy server-cert.der to the client and start the local SOCKS5 proxy
-./sarproto-client \
+./sartun-client \
   --server <SERVER_HOST_OR_IP>:4433 \
   --pin-file server-cert.der \
   --listen 127.0.0.1:1080 \
@@ -62,14 +62,14 @@ Download prebuilt binaries from [GitHub Releases](https://github.com/sarproto/sa
 curl --socks5-hostname 127.0.0.1:1080 https://example.com
 ```
 
-Both binaries also accept `SARPROTO_SERVER_KEY` / `SARPROTO_DEVICE_KEY` environment variables so secret keys never appear in process listings. Pass `--allow-private` on the server only for local loopback testing.
+Both binaries also accept `SARTUN_SERVER_KEY` / `SARTUN_DEVICE_KEY` environment variables so secret keys never appear in process listings. Pass `--allow-private` on the server only for local loopback testing.
 
 ## Workspace Layout
 
 | Crate | Description |
 | --- | --- |
-| `crates/sarproto-core` | Wire primitives: 8-byte datagram codec, binary control framing, TLS-bound Ed25519 auth transcripts, one-use enrollment grants, replay-protected `AuthServer` |
-| `crates/sarproto-node` | `quinn` + `rustls` (`ring`) transport, deterministic Ed25519 server certs, M2 datagram echo, M3 SOCKS5-over-QUIC TCP proxy, `sarproto-server` & `sarproto-client` CLIs |
+| `crates/sartun-core` | Wire primitives: 8-byte datagram codec, binary control framing, TLS-bound Ed25519 auth transcripts, one-use enrollment grants, replay-protected `AuthServer` |
+| `crates/sartun-node` | `quinn` + `rustls` (`ring`) transport, deterministic Ed25519 server certs, M2 datagram echo, M3 SOCKS5-over-QUIC TCP proxy, `sartun-server` & `sartun-client` CLIs |
 
 ## Build & Test
 
@@ -81,7 +81,7 @@ cargo test --workspace --locked
 
 ## Documentation
 
-- [Full Online Documentation](https://sarproto.github.io/protocol/)
+- [Full Online Documentation](https://sartun-vpn.github.io/protocol/)
 - [docs/SPEC.md](docs/SPEC.md) — wire protocol, TLS channel binding, framing, and security checklist
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — workspace architecture & ecosystem integration
 - [docs/ROADMAP.md](docs/ROADMAP.md) — completed milestones & upcoming deliverables
